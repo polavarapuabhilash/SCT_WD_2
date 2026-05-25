@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Stopwatch</title>
+    <!-- Tailwind CSS for styling and responsiveness -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        // Configure Tailwind for dark mode toggling via class
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', "Liberation Mono", "Courier New", 'monospace'],
+                    },
+                    animation: {
+                        'slide-in': 'slideIn 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        slideIn: {
+                            '0%': { opacity: '0', transform: 'translateY(-10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Custom styles for elements not easily handled by Tailwind utilities */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        
+        .dark .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+        }
+
+        /* Custom scrollbar for the laps list */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #475569;
+        }
+
+        /* Monospace font settings for perfectly aligned digits */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-slate-800 dark:bg-slate-900 dark:text-gray-100 transition-colors duration-300 min-h-screen flex items-center justify-center p-4 antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Main Container -->
+    <main class="glass-panel w-full max-w-md rounded-3xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden flex flex-col h-[85vh] sm:h-auto sm:max-h-[85vh]">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center p-6 pb-2">
+            <h1 class="text-xl font-bold tracking-tight text-gray-800 dark:text-white flex items-center gap-2">
+                <i data-lucide="timer" class="w-5 h-5 text-blue-500"></i>
+                Stopwatch
+            </h1>
+            
+            <!-- Dark Mode Toggle -->
+            <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Toggle Dark Mode">
+                <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+                <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-400"></i>
+            </button>
+        </header>
+
+        <!-- Display Area -->
+        <div class="px-6 py-10 flex flex-col items-center justify-center relative">
+            <!-- Glow effect behind timer -->
+            <div class="absolute inset-0 bg-blue-500/10 dark:bg-blue-500/5 blur-3xl rounded-full"></div>
+            
+            <!-- Timer Display -->
+            <div id="display" class="text-5xl sm:text-6xl font-mono font-light tabular-nums tracking-tight text-slate-900 dark:text-white z-10">
+                00:00:00<span class="text-3xl sm:text-4xl text-gray-500 dark:text-gray-400">.000</span>
+            </div>
+            
+            <!-- Keyboard shortcut hint -->
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-4 opacity-70 hidden sm:block z-10">
+                <kbd class="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-slate-700">Space</kbd> Start/Stop &nbsp;
+                <kbd class="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-slate-700">L</kbd> Lap &nbsp;
+                <kbd class="px-1.5 py-0.5 rounded bg-gray-200 dark:bg-slate-700">R</kbd> Reset
+            </p>
+        </div>
+
+        <!-- Controls Area -->
+        <div class="px-6 py-6 flex justify-center gap-4 bg-gray-50/50 dark:bg-slate-800/50 border-t border-gray-200 dark:border-slate-700">
+            <!-- Reset Button -->
+            <button id="resetBtn" disabled class="w-16 h-16 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-400 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-gray-400">
+                <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+            </button>
+            
+            <!-- Start/Pause Button -->
+            <button id="startPauseBtn" class="w-20 h-20 rounded-full flex items-center justify-center text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/30 transition-all active:scale-95 focus:outline-none focus:ring-4 focus:ring-blue-500/50">
+                <i data-lucide="play" id="playIcon" class="w-8 h-8 ml-1"></i>
+                <i data-lucide="pause" id="pauseIcon" class="w-8 h-8 hidden"></i>
+            </button>
+            
+            <!-- Lap Button -->
+            <button id="lapBtn" disabled class="w-16 h-16 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-400 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-gray-400">
+                <i data-lucide="flag" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- Laps List -->
+        <div class="flex-1 overflow-y-auto custom-scrollbar bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-700">
+            
+            <div id="emptyLaps" class="h-full flex flex-col items-center justify-center text-gray-400 dark:text-gray-500 p-8 text-center">
+                <i data-lucide="list" class="w-12 h-12 mb-3 opacity-50"></i>
+                <p class="text-sm">No laps recorded yet</p>
+                <p class="text-xs mt-1 opacity-70">Press the lap button while running to record times.</p>
+            </div>
+
+            <!-- Headers for laps (Hidden initially) -->
+            <div id="lapsHeader" class="hidden px-6 py-3 border-b border-gray-100 dark:border-slate-800 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex justify-between sticky top-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur z-10">
+                <span class="w-12">Lap</span>
+                <span class="flex-1 text-center">Lap Times</span>
+                <span class="w-28 text-right">Overall</span>
+            </div>
+
+            <ul id="lapsList" class="flex flex-col">
+                <!-- Lap items will be injected here via JavaScript -->
+            </ul>
+        </div>
+    </main>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- State Variables ---
+            let startTime = 0;          // When the timer was started
+            let elapsedTime = 0;        // Total time elapsed
+            let previousLapTime = 0;    // Overall time at the last lap
+            let animationFrameId;       // For requestAnimationFrame
+            let isRunning = false;      // Timer state
+            let lapCount = 0;           // Number of recorded laps
+
+            // --- DOM Elements ---
+            const display = document.getElementById('display');
+            const startPauseBtn = document.getElementById('startPauseBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const lapBtn = document.getElementById('lapBtn');
+            const playIcon = document.getElementById('playIcon');
+            const pauseIcon = document.getElementById('pauseIcon');
+            const lapsList = document.getElementById('lapsList');
+            const emptyLaps = document.getElementById('emptyLaps');
+            const lapsHeader = document.getElementById('lapsHeader');
+            const themeToggle = document.getElementById('themeToggle');
+
+            // --- Helper Functions ---
+
+            // Format milliseconds into HH:MM:SS.MMM
+            function formatTime(ms) {
+                const totalSeconds = Math.floor(ms / 1000);
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+                // Pad milliseconds to 3 digits
+                const milliseconds = Math.floor(ms % 1000).toString().padStart(3, '0');
+
+                const paddedHours = hours.toString().padStart(2, '0');
+                const paddedMinutes = minutes.toString().padStart(2, '0');
+                const paddedSeconds = seconds.toString().padStart(2, '0');
+
+                // Return formatted HTML string with styled milliseconds
+                return `${paddedHours}:${paddedMinutes}:${paddedSeconds}<span class="text-3xl sm:text-4xl text-gray-500 dark:text-gray-400">.${milliseconds}</span>`;
+            }
+
+            // The main game loop updating the display using requestAnimationFrame for smooth 60fps rendering
+            function updateDisplay() {
+                const currentTime = Date.now();
+                elapsedTime = currentTime - startTime;
+                display.innerHTML = formatTime(elapsedTime);
+                
+                // Continue the loop if running
+                if (isRunning) {
+                    animationFrameId = requestAnimationFrame(updateDisplay);
+                }
+            }
+
+            // --- Core Stopwatch Logic ---
+
+            function toggleTimer() {
+                if (isRunning) {
+                    pauseTimer();
+                } else {
+                    startTimer();
+                }
+            }
+
+            function startTimer() {
+                if (!isRunning) {
+                    isRunning = true;
+                    // Adjust startTime to account for previously elapsed time
+                    startTime = Date.now() - elapsedTime;
+                    
+                    // UI Updates
+                    startPauseBtn.classList.replace('bg-blue-600', 'bg-amber-500');
+                    startPauseBtn.classList.replace('hover:bg-blue-700', 'hover:bg-amber-600');
+                    startPauseBtn.classList.replace('shadow-blue-500/30', 'shadow-amber-500/30');
+                    playIcon.classList.add('hidden');
+                    pauseIcon.classList.remove('hidden');
+                    
+                    resetBtn.disabled = false;
+                    lapBtn.disabled = false;
+
+                    // Start visual updates
+                    animationFrameId = requestAnimationFrame(updateDisplay);
+                }
+            }
+
+            function pauseTimer() {
+                if (isRunning) {
+                    isRunning = false;
+                    cancelAnimationFrame(animationFrameId);
+                    
+                    // UI Updates
+                    startPauseBtn.classList.replace('bg-amber-500', 'bg-blue-600');
+                    startPauseBtn.classList.replace('hover:bg-amber-600', 'hover:bg-blue-700');
+                    startPauseBtn.classList.replace('shadow-amber-500/30', 'shadow-blue-500/30');
+                    playIcon.classList.remove('hidden');
+                    pauseIcon.classList.add('hidden');
+                    
+                    lapBtn.disabled = true; // Cannot lap while paused
+                }
+            }
+
+            function resetTimer() {
+                // Stop the timer
+                isRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                
+                // Reset state
+                elapsedTime = 0;
+                previousLapTime = 0;
+                lapCount = 0;
+                
+                // Reset display
+                display.innerHTML = formatTime(0);
+                
+                // Reset UI buttons
+                startPauseBtn.classList.replace('bg-amber-500', 'bg-blue-600');
+                startPauseBtn.classList.replace('hover:bg-amber-600', 'hover:bg-blue-700');
+                startPauseBtn.classList.replace('shadow-amber-500/30', 'shadow-blue-500/30');
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                
+                resetBtn.disabled = true;
+                lapBtn.disabled = true;
+                
+                // Clear laps
+                lapsList.innerHTML = '';
+                emptyLaps.classList.remove('hidden');
+                lapsHeader.classList.add('hidden');
+            }
+
+            function recordLap() {
+                if (!isRunning) return;
+
+                lapCount++;
+                const currentLapTime = elapsedTime - previousLapTime;
+                
+                // Hide empty state, show headers on first lap
+                if (lapCount === 1) {
+                    emptyLaps.classList.add('hidden');
+                    lapsHeader.classList.remove('hidden');
+                }
+
+                // Create lap element
+                const li = document.createElement('li');
+                li.className = "flex justify-between items-center px-6 py-4 border-b border-gray-100 dark:border-slate-800 animate-slide-in font-mono tabular-nums text-sm";
+                
+                // Format the HTML for lap
+                const lapNumHtml = `<span class="text-gray-500 dark:text-gray-400 w-12 font-semibold">#${lapCount.toString().padStart(2, '0')}</span>`;
+                
+                // We strip the inner spans from formatTime to style them uniformly for the list
+                const cleanCurrentLapTime = formatTimeForLap(currentLapTime);
+                const cleanOverallTime = formatTimeForLap(elapsedTime);
+
+                const currentHtml = `<span class="flex-1 text-center text-slate-700 dark:text-slate-300">${cleanCurrentLapTime}</span>`;
+                const overallHtml = `<span class="w-28 text-right font-medium text-slate-900 dark:text-white">${cleanOverallTime}</span>`;
+
+                li.innerHTML = lapNumHtml + currentHtml + overallHtml;
+                
+                // Insert at the top of the list
+                lapsList.insertBefore(li, lapsList.firstChild);
+                
+                // Update previous lap time
+                previousLapTime = elapsedTime;
+            }
+
+            // Simplified time formatter for lap lists (no font size scaling)
+            function formatTimeForLap(ms) {
+                const totalSeconds = Math.floor(ms / 1000);
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+                const milliseconds = Math.floor(ms % 1000).toString().padStart(3, '0');
+
+                const pM = minutes.toString().padStart(2, '0');
+                const pS = seconds.toString().padStart(2, '0');
+
+                if (hours > 0) {
+                    const pH = hours.toString().padStart(2, '0');
+                    return `${pH}:${pM}:${pS}.${milliseconds}`;
+                }
+                return `${pM}:${pS}.${milliseconds}`;
+            }
+
+            // --- Theme Toggling ---
+            function toggleTheme() {
+                document.documentElement.classList.toggle('dark');
+            }
+
+            // --- Event Listeners ---
+            startPauseBtn.addEventListener('click', toggleTimer);
+            resetBtn.addEventListener('click', resetTimer);
+            lapBtn.addEventListener('click', recordLap);
+            themeToggle.addEventListener('click', toggleTheme);
+
+            // Keyboard Shortcuts
+            document.addEventListener('keydown', (e) => {
+                // Ignore if user is typing in an input (though there are none currently)
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+                switch(e.code) {
+                    case 'Space':
+                        e.preventDefault(); // Prevent page scroll
+                        toggleTimer();
+                        break;
+                    case 'KeyL':
+                        if (isRunning) {
+                            e.preventDefault();
+                            recordLap();
+                        }
+                        break;
+                    case 'KeyR':
+                        e.preventDefault();
+                        resetTimer();
+                        break;
+                }
+            });
+        });
+    </script>
+</body>
+</html>
